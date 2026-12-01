@@ -88,26 +88,28 @@ struct RootView: View {
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(.orange)
             }
-            // 🔴S7.9 标配（2026-11-28 健哥令）：左右滑切换页面——.page 翻页样式+自绘底部导航条（NotaryTrack f88d42d 范本）
+            // 🔴2026-12-01 换标准 TabView（健哥拍板）：原 .page 翻页样式三页同时挂载+共用 $data+
+            // 每页各嵌 NavigationStack——任一页改数据隔壁页导航栏重建，撞 UIKit 断言 "top item
+            // belongs to a different navigation bar"（NotaryTrack 崩溃八轮破案，换标准 TabView 真机
+            // 验证通过 dbae074）。标准 TabView 只渲染当前页=不重建。代价：左右滑手势没了
+            // （11-28 标配作废，SOP S7.9#1 已改）。
+            // 注：反馈页 onBack「返回今日页」是健哥 11-21 令②（早于滑切页），本次原样保留，去留待他定。
             TabView(selection: $tab) {
-                TodayView(data: $data).tag(0)
-                ClientListView(data: $data).tag(1)
+                TodayView(data: $data)
+                    .tag(0)
+                    .tabItem { Label(L("Today", "今日"), systemImage: "calendar") }
+                ClientListView(data: $data)
+                    .tag(1)
+                    .tabItem { Label(L("Clients", "客户"), systemImage: "person.2") }
                 FeedbackView(replayOnboarding: {
                     showOnboarding = true
                 }, onBack: {
                     tab = 0   // 健哥11-21令②：右上角返回=切回今日页
-                }).tag(2)
+                })
+                .tag(2)
+                .tabItem { Label(L("Me", "我的"), systemImage: "person.crop.circle") }
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-
-            HStack(spacing: 0) {
-                tabBarButton(icon: "calendar", label: L("Today", "今日"), idx: 0)
-                tabBarButton(icon: "person.2", label: L("Clients", "客户"), idx: 1)
-                tabBarButton(icon: "person.crop.circle", label: L("Me", "我的"), idx: 2)
-            }
-            .padding(.top, 6)
-            .padding(.bottom, 2)
-            .background(.bar)
+            .tint(.orange)   // 选中色=App 主色（原自绘导航条的 orange 平移）
         }
         .onAppear {
             data = Store.load()
@@ -127,20 +129,6 @@ struct RootView: View {
                 Onboarding.markDone()
                 showOnboarding = false
             })
-        }
-    }
-
-    /// 🔴S7.9 标配：自绘底部导航按钮（滑动切页配对件）
-    private func tabBarButton(icon: String, label: String, idx: Int) -> some View {
-        Button {
-            withAnimation { tab = idx }
-        } label: {
-            VStack(spacing: 2) {
-                Image(systemName: icon).font(.system(size: 20))
-                Text(label).font(.caption2)
-            }
-            .frame(maxWidth: .infinity)
-            .foregroundColor(tab == idx ? .orange : .secondary)
         }
     }
 }
